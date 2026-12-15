@@ -1,13 +1,17 @@
 """Run a nested MYGA DV01 model and compare it with the zip's reference results.
 
     python check_nested.py MODELX_DIR ZIP_EXAMPLE_DIR
-                           [--model nested|exportable] [--export DIR | --package DIR]
-                           [--stream]
+                           [--model nested|exportable | --read MODEL_DIR]
+                           [--export DIR | --package DIR] [--stream]
 
 MODELX_DIR       a modelx source checkout (no collect() needed)
 ZIP_EXAMPLE_DIR  the ``example`` directory of modelx_collect_myga_dv01_three_steps.zip
 
 --model       nested: model_nested.py (the default). exportable: model_nested_export.py.
+--read MODEL_DIR
+              Read a written model, such as MYGANestedDV01, instead of building one.
+              A written model finds its input files from the root of the repository,
+              so run from there.
 --export DIR  Export the model into DIR and run the exported package, not modelx.
 --package DIR Run the package that --export wrote into DIR. modelx is not imported.
 --stream      Take results() from one policy at a time and delete that policy's
@@ -25,6 +29,7 @@ parser = argparse.ArgumentParser()
 parser.add_argument('modelx_dir')
 parser.add_argument('example_dir')
 parser.add_argument('--model', choices=('nested', 'exportable'), default='nested')
+parser.add_argument('--read', metavar='MODEL_DIR')
 parser.add_argument('--export', metavar='DIR')
 parser.add_argument('--package', metavar='DIR')
 parser.add_argument('--stream', action='store_true')
@@ -95,13 +100,17 @@ if args.package:
     print(f'running: the exported package {names[0]}; modelx imported: {"modelx" in sys.modules}')
 else:
     import modelx as mx
-    if args.model == 'exportable':
-        from model_nested_export import build_model
-    else:
-        from model_nested import build_model
-    model = build_model()
     print(f'modelx {mx.__version__} from {Path(mx.__file__).parent}')
-    print(f'model: {model.name} ({args.model})')
+    if args.read:
+        model = mx.read_model(args.read)
+        print(f'model: {model.name}, read from {args.read}')
+    else:
+        if args.model == 'exportable':
+            from model_nested_export import build_model
+        else:
+            from model_nested import build_model
+        model = build_model()
+        print(f'model: {model.name}, built by {build_model.__module__}.py')
     if args.export:
         target = Path(args.export).resolve() / (model.name + '_nomx')
         start = time.perf_counter()

@@ -65,6 +65,9 @@ MYGANestedDV01
 | `nested/model_nested.py` | The nested model. Each ItemSpace gets its inputs as References that the Space formula returns, as in the original. It runs in modelx but not exported. |
 | `nested/model_nested_export.py` | The nested model in a form that `model.export()` can run. |
 | `nested/check_nested.py` | Runs either model and compares it with the reference results. |
+| `nested/MYGANestedDV01/` | The model that `model_nested.py` builds, as modelx writes it. |
+| `nested/MYGANestedDV01X/` | The model that `model_nested_export.py` builds, as modelx writes it. |
+| `nested/write_models.py` | Builds the two models and writes them. |
 
 ### What the exportable form changes
 
@@ -85,6 +88,33 @@ formula calls it:
 This changes 29 of the 59 formulas, by inserting `()` in 50 places and nothing else.
 The rewrite is applied to the source of `myga_policy.py` when the model is built, so
 that file stays as it is.
+
+### The written models
+
+`nested/MYGANestedDV01/` and `nested/MYGANestedDV01X/` are the two models written with
+`Model.write()`. Their Spaces and formulas can be read as files, and
+`modelx.read_model()` opens them without the scripts that build them. From the root of
+the repository:
+
+```python
+import sys
+sys.path.insert(0, "modelx_collect_myga_dv01/modelx-main")   # or use an installed modelx
+sys.path.insert(0, "modelx_collect_myga_dv01/example")       # the models unpickle functions of dv01
+import modelx as mx
+
+model = mx.read_model("nested/MYGANestedDV01")
+print(model.Outer.dv01(0, 3))     # 284.45093723997707, the 5Y DV01 at month 0
+```
+
+- **One Reference differs from what the scripts build.** `build_model()` stores the
+  directory of the input CSV files as an absolute path. In the written models
+  `ScenarioInputs.reference_dir` is relative to the root of the repository, so run
+  from there, or assign it after reading.
+- **The models unpickle functions of the original package.** The data-preparation
+  functions and `rediscount_liability` are References, which modelx pickles by
+  reference, so `modelx_collect_myga_dv01/example` must be on `sys.path`.
+- **Either modelx writes the same files.** The bundled snapshot and modelx `main` at
+  commit `6b79bdb` wrote byte-identical models.
 
 ## Running
 
@@ -117,6 +147,19 @@ a time):
 python nested/check_nested.py modelx_collect_myga_dv01/modelx-main modelx_collect_myga_dv01/example --package /path/to/output
 ```
 
+A written model, read instead of built. `--read` goes with `--stream` and `--export`
+too:
+
+```bash
+python nested/check_nested.py modelx_collect_myga_dv01/modelx-main modelx_collect_myga_dv01/example --read nested/MYGANestedDV01
+```
+
+To write the two models again:
+
+```bash
+python nested/write_models.py modelx_collect_myga_dv01/modelx-main modelx_collect_myga_dv01/example
+```
+
 ## Results
 
 In every run below, all six reference quantities are bit-for-bit equal to
@@ -132,6 +175,10 @@ Measured with modelx `main` at commit `6b79bdb`, Python 3.13.18 and numpy 2.5.3:
 | `model_nested_export.py` in modelx, everything held | 66.4 s | 4,498 MB | 7 `Actual`, 168 `Valuation` |
 | Exported package, everything held | 3.5 s | 318 MB | 7 `Actual`, 168 `Valuation` |
 | Exported package, one policy at a time | 2.8 s | 303 MB | 1 `Actual`, 24 `Valuation` |
+
+Each written model was read back and checked in the same way, with the bundled
+snapshot and with modelx `main`, and `MYGANestedDV01X` was also exported after
+reading. All of those runs match the reference bit for bit as well.
 
 ## Limits
 

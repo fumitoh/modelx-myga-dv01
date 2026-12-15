@@ -1,0 +1,224 @@
+Actual: 36 months complete
+{"year": 0, "base_pv": -2442.750427105202, "dv01": [-4.767381904501235, 2.8828052930766717, 7.2276744908158435, 284.45093723997707, 62.99647266740794, 12.15241864611744, 16.428490384001634], "cs01": [-3.8687015246541705, 4.618218810443068, 8.279368816438364, 270.68118652832345, 68.00196305246209, 12.207619074761169, 16.434813632717123]}
+{"year": 1, "base_pv": 646967.325029951, "dv01": [2.4020075403386727, 3.423265721416101, 80.57673801772762, 153.53892691014335, 35.24023570551071, 6.968477095477283, 11.225446732831188], "cs01": [2.6654087943024933, 3.6193772787228227, 73.8854402040597, 161.2863069542218, 36.71725076332223, 7.008735856041312, 11.230090461438522]}
+{"year": 2, "base_pv": 620590.287672248, "dv01": [2.046904470771551, 2.483024791115895, 142.26355772919487, 37.65961334435269, 23.390472270199098, 4.992433027247898, 7.94933398370631], "cs01": [2.202005216968246, 2.404280129238032, 137.22216587141156, 44.80253315460868, 24.80735791369807, 5.020863457233645, 7.952645397861488]}
+{
+  "python": "3.13.5 (main, Jul 15 2026, 20:25:40) [GCC 14.2.0]",
+  "modelx": "0.33.0",
+  "numpy": "2.3.5",
+  "platform": "Linux-6.18.44-x86_64-with-glibc2.41",
+  "policy_ids": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+  ],
+  "valuation_months": [
+    0,
+    12,
+    24
+  ],
+  "actual_months": 36,
+  "inner_months": 480,
+  "krd_tenors_years": [
+    1.0,
+    2.0,
+    3.0,
+    5.0,
+    10.0,
+    15.0,
+    20.0
+  ],
+  "timings_seconds": {
+    "actual": 0.1657784429999083,
+    "year_0": 18.04662330100018,
+    "year_1": 20.071107833999804,
+    "year_2": 18.913638859999992,
+    "calculation_total": 57.197661541000116
+  },
+  "frames_created": {
+    "Actual": 7,
+    "Valuation": 168
+  },
+  "lifetime": {
+    "max_active_transient_frames": 1,
+    "peak_policy_cell_values": 25418
+  },
+  "post_calculation": {
+    "Actual": {
+      "ordinary_itemspaces": 0,
+      "named_itemspaces": 0,
+      "dynamic_cache_entries": 0,
+      "dynamic_subspaces": 0,
+      "cached_collections": 1
+    },
+    "Valuation": {
+      "ordinary_itemspaces": 0,
+      "named_itemspaces": 0,
+      "dynamic_cache_entries": 0,
+      "dynamic_subspaces": 0,
+      "cached_collections": 24
+    }
+  },
+  "comparison_to_earlier_example": {
+    "base": {
+      "shape": [
+        3
+      ],
+      "max_abs_error": 0.0,
+      "exact": true
+    },
+    "dv01": {
+      "shape": [
+        3,
+        7
+      ],
+      "max_abs_error": 0.0,
+      "exact": true
+    },
+    "cs01": {
+      "shape": [
+        3,
+        7
+      ],
+      "max_abs_error": 0.0,
+      "exact": true
+    },
+    "valuation_cf": {
+      "shape": [
+        3,
+        480
+      ],
+      "max_abs_error": 0.0,
+      "exact": true
+    },
+    "actual_cf": {
+      "shape": [
+        36
+      ],
+      "max_abs_error": 0.0,
+      "exact": true
+    },
+    "annual_states": {
+      "shape": [
+        3,
+        7,
+        9
+      ],
+      "max_abs_error": 0.0,
+      "exact": true
+    }
+  },
+  "values": {
+    "base": [
+      -2442.750427105202,
+      646967.325029951,
+      620590.287672248
+    ],
+    "dv01": [
+      [
+        -4.767381904501235,
+        2.8828052930766717,
+        7.2276744908158435,
+        284.45093723997707,
+        62.99647266740794,
+        12.15241864611744,
+        16.428490384001634
+      ],
+      [
+        2.4020075403386727,
+        3.423265721416101,
+        80.57673801772762,
+        153.53892691014335,
+        35.24023570551071,
+        6.968477095477283,
+        11.225446732831188
+      ],
+      [
+        2.046904470771551,
+        2.483024791115895,
+        142.26355772919487,
+        37.65961334435269,
+        23.390472270199098,
+        4.992433027247898,
+        7.94933398370631
+      ]
+    ],
+    "cs01": [
+      [
+        -3.8687015246541705,
+        4.618218810443068,
+        8.279368816438364,
+        270.68118652832345,
+        68.00196305246209,
+        12.207619074761169,
+        16.434813632717123
+      ],
+      [
+        2.6654087943024933,
+        3.6193772787228227,
+        73.8854402040597,
+        161.2863069542218,
+        36.71725076332223,
+        7.008735856041312,
+        11.230090461438522
+      ],
+      [
+        2.202005216968246,
+        2.404280129238032,
+        137.22216587141156,
+        44.80253315460868,
+        24.80735791369807,
+        5.020863457233645,
+        7.952645397861488
+      ]
+    ]
+  },
+  "dependency_node_inspection": {
+    "outer_to_valuation_collect": true,
+    "valuation_collect_to_actual_collect": true,
+    "node_display_and_reference_precedents": true
+  },
+  "cache_benchmark": {
+    "before": {
+      "actual_collect_us": 1.604409299989129,
+      "valuation_collect_us": 2.3896250000007058
+    },
+    "after": {
+      "actual_collect_us": 0.3895852999903582,
+      "valuation_collect_us": 0.44887349999953585
+    },
+    "ordinary_cached_pv_us": 0.36934580000433925
+  },
+  "direct_checks": {
+    "actual_all_policies": "exact",
+    "year2_base_all_policies": "exact",
+    "annual_state_transfer": "exact",
+    "ordinary_itemspaces_preserved": true
+  },
+  "invalidation": {
+    "scenario_reference_invalidates_both_collectors": true,
+    "actual_formula_edit_invalidates_downstream_valuation": true,
+    "recalculated_pv_after_spread_change": -3419.03830699464
+  },
+  "post_diagnostics": {
+    "Actual": {
+      "ordinary_itemspaces": 0,
+      "named_itemspaces": 0,
+      "dynamic_cache_entries": 0,
+      "dynamic_subspaces": 0,
+      "cached_collections": 0
+    },
+    "Valuation": {
+      "ordinary_itemspaces": 0,
+      "named_itemspaces": 0,
+      "dynamic_cache_entries": 0,
+      "dynamic_subspaces": 0,
+      "cached_collections": 0
+    }
+  },
+  "passed": true
+}

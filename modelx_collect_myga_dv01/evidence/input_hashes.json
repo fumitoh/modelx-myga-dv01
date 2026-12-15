@@ -1,0 +1,10 @@
+{
+  "example/fixed_deferred_annuity/model_point_table.csv": "656f24ecb3864db7274878eeab7bcc0a87e42db91a2cab37387fbc7fa271e21d",
+  "example/fixed_deferred_annuity/surr_charge_table.csv": "87e92fde78f63b9d038c710021058f201177ca46f7d2c81f1c02721dca20955a",
+  "example/fixed_deferred_annuity/surr_charge_age_cap.csv": "f2621f56907a5026d81bfbb690c80c140cdd93236241e91ecf4e9a2ec4551654",
+  "example/fixed_deferred_annuity/withdrawal_table.csv": "d78af8e00b6e5f96fbed058c1bba402949d0a55c3f26c895161ecebcb455d628",
+  "example/fixed_deferred_annuity/mva_factor_table.csv": "d180ce7df4fd80334ceaf61baf0984b2345f602aab6b7f67b9d0652693146680",
+  "example/fixed_deferred_annuity/mort_table.csv": "d25baf7c12e518c8762c55beb94498325cec6bf6ce070b120cc7b61f214e0da7",
+  "example/fixed_deferred_annuity/rate_scenario.csv": "0aac080e4ac423f64677d09ad3fd3706b3b7314f729bb086eb6eefeec02d6467",
+  "example/dv01/fixtures/earlier_three_years.npz": "ebb802716fabd05f33faf509ac23af22529817686ca2f6bd7f53d5eeb48f8755"
+}

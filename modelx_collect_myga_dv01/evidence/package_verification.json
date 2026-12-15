@@ -1,0 +1,9 @@
+{
+  "fresh_extracted_package_full_run_passed": true,
+  "all_numerical_comparisons_exact": true,
+  "full_modelx_patch_applies_to_original": true,
+  "incremental_patch_applies_to_previous_proposal": true,
+  "source_files_identical_to_extracted_tested_package": 406,
+  "source_was_not_modified_after_packaged_calculation": true,
+  "final_updates_after_calculation": "test evidence, acceptance measurements, and checksums only"
+}

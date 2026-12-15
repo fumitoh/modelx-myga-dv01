@@ -1,0 +1,5 @@
+policy_ids: (1, 2, 3, 4, 5, 6, 7)
+individual net_cf t=1: {1: -142.24666504348957, 2: -142.24666504348957, 3: -146.40033334909697, 4: -142.24666504348957, 5: -145.41574910509655, 6: -142.24666504348957, 7: -142.37608840202014}
+summed net_cf t=1: -1003.178831030172
+matches direct ItemSpace calls: yes
+temporary ItemSpaces retained after collect(): 0

@@ -1,0 +1,427 @@
+--- a/modelx/core/itemspaces.py
++++ b/modelx/core/itemspaces.py
+@@ -73,6 +73,12 @@
+ 
+         dirty = set(changes.dirty_spaces)
+         dirty_bases = set(changes.dirty_bases)
++        # collect() has discarded its ItemSpaces: invalidate using the small
++        # template-ID closure recorded by its runner, not a retained tree.
++        for space in self.model.yield_spaces():
++            runner = space.collect_runner
++            if runner is not None:
++                runner.invalidate_templates(dirty | dirty_bases)
+         if not dirty and not dirty_bases:
+             return
+ 
+@@ -95,6 +101,8 @@
+     def _invalidate_all(self):
+         targets = list(self._iter_foreign_targets(self.model.yield_spaces()))
+         for space in self.model.yield_spaces():
++            if space.collect_runner is not None:
++                space.collect_runner.invalidate_templates()
+             space.del_all_itemspaces()
+         for parent, key in targets:
+             parent.clear_itemspace_at(key)
+--- a/modelx/core/collect.py
++++ b/modelx/core/collect.py
+@@ -10,7 +10,7 @@
+ from collections import OrderedDict
+ from collections.abc import Iterable, Mapping, Sized
+ from copy import deepcopy
+-from inspect import BoundArguments, Signature
++from inspect import BoundArguments, Signature, Parameter
+ from itertools import product
+ 
+ from modelx.core.base import Interface, Impl
+@@ -19,6 +19,7 @@
+ from modelx.core.dynamic import ItemSpaceImpl
+ from modelx.core.formula import Formula
+ from modelx.core.reference import ReferenceImpl, ReferenceProxy
++from modelx.core.node import NodeFactory, BaseNodeFactoryImpl
+ 
+ 
+ class _IdentityArgument:
+@@ -121,12 +122,13 @@
+ 
+ 
+ class _CollectFormulaView:
+-    __slots__ = ("signature", "parameters", "source")
++    __slots__ = ("signature", "parameters", "source", "_bind_tails")
+ 
+     def __init__(self, signature):
+         self.signature = signature
+         self.parameters = tuple(signature.parameters)
+         self.source = "collect(...)"
++        self._bind_tails = None
+ 
+ 
+ class _CollectDomain:
+@@ -242,18 +244,47 @@
+     return deepcopy(value)
+ 
+ 
+-class CollectRunner:
++class _CollectNodeView(NodeFactory):
++    """Small callable view for ordinary modelx dependency-node inspection."""
++
++    __slots__ = ("_impl",)
++
++    def __init__(self, runner):
++        self._impl = runner
++
++    def __call__(self, *args, **kwargs):
++        return self._impl.call(args, kwargs)
++
++    def _get_repr(self, fullname=False, add_params=True):
++        return self._impl.get_repr(fullname=fullname, add_params=add_params)
++
++    def __repr__(self):
++        return self._get_repr(fullname=True)
++
++    @property
++    def _baseattrs(self):
++        return {"type": "Collect", "name": "collect",
++                "parameters": self._impl.formula.parameters,
++                "repr": repr(self)}
++
++    def _get_attrdict(self, extattrs=None, recursive=True):
++        return self._baseattrs
++
++
++class CollectRunner(BaseNodeFactoryImpl):
+     """Cached ``Space.collect(...)`` node owned by a UserSpaceImpl."""
+ 
+-    __slots__ = ("space", "model", "is_cached", "data", "formula", "_signature")
++    __slots__ = ("space", "model", "is_cached", "data", "formula", "_signature",
++                 "_bind_tails", "_template_ids", "interface")
+ 
+     def __init__(self, space):
+         self.space = space
+         self.model = space.model
+         self.is_cached = True
+         self.data = {}
+-        self._signature = self._make_signature()
+-        self.formula = _CollectFormulaView(self._signature)
++        self.interface = _CollectNodeView(self)
++        self._template_ids = {space.idstr}
++        self.reset_signature()
+ 
+     def _make_signature(self):
+         if self.space.formula is None:
+@@ -267,6 +298,26 @@
+     def reset_signature(self):
+         self._signature = self._make_signature()
+         self.formula = _CollectFormulaView(self._signature)
++        params = tuple(self._signature.parameters.values())
++        self._bind_tails = None
++        if all(p.kind in (Parameter.POSITIONAL_ONLY, Parameter.POSITIONAL_OR_KEYWORD)
++               for p in params):
++            tails = [None] * (len(params) + 1)
++            tail = tails[-1] = ()
++            for i in range(len(params) - 1, -1, -1):
++                if params[i].default is Parameter.empty:
++                    break
++                tail = (params[i].default,) + tail
++                tails[i] = tail
++            self._bind_tails = tuple(tails)
++
++    def invalidate_templates(self, dirty=None):
++        # Transient ItemSpaces no longer exist for ItemSpaceManager to inspect.
++        # Remember only template IDs, never the deleted calculation trees.
++        if dirty is None or self._template_ids.intersection(dirty):
++            self.clear()
++            self.reset_signature()
++            self._template_ids = {self.space.idstr}
+ 
+     def get_repr(self, fullname=False, add_params=True):
+         name = self.space.idstr + ".collect" if fullname else self.space.name + ".collect"
+@@ -274,6 +325,14 @@
+             return name + "(" + ", ".join(self.formula.parameters) + ")"
+         return name
+ 
++    def get_valuerefs(self):
++        # Runtime references were contracted into refgraph, so get_attrpreds()
++        # supplies them. The runner has no independent user formula to scan.
++        return []
++
++    def repr_parent(self):
++        return self.space.get_repr(fullname=True, add_params=False)
++
+     def has_node(self, key):
+         return key in self.data
+ 
+@@ -284,6 +343,19 @@
+         self.data.pop(key, None)
+ 
+     def bind_key(self, args, kwargs):
++        # Match ordinary modelx's common all-positional shortcut, including
++        # defaults. Always route the resulting node through the executor so a
++        # cache hit still records its downstream dependency.
++        tails = self._bind_tails
++        if not kwargs and type(args) is tuple and tails is not None and len(args) < len(tails):
++            tail = tails[len(args)]
++            if tail is not None:
++                key = args + tail
++                try:
++                    hash(key)
++                except TypeError:
++                    return tuple(_key_arg(v) for v in key)
++                return key
+         bound = self._signature.bind(*args, **kwargs)
+         bound.apply_defaults()
+         return tuple(_key_arg(v) for v in bound.arguments.values())
+@@ -344,6 +416,11 @@
+         """Preserve dependencies while deleting the transient ItemSpace tree."""
+ 
+         spaces = set(self._iter_transient_spaces(root))
++        for space in spaces:
++            base = space._dynbase
++            self._template_ids.add(base.idstr)
++            if base.model is self.model:
++                self._template_ids.update(self.model.spmgr._graph.get_mro(base.idstr))
+         cells = {cell for sp in spaces for cell in sp.cells.values()}
+         internal_objects = spaces | cells
+         graph, refgraph = self.model.tracegraph, self.model.refgraph
+--- a/modelx/core/space.py
++++ b/modelx/core/space.py
+@@ -2274,6 +2274,26 @@
+         self.collect_over_spec = None
+         self.collect_runner = None
+ 
++    def set_formula(self, formula):
++        # The ordinary parameter-formula setter predates the edit pipeline.
++        # Keep the optional collect signature/cache in sync on this path too.
++        super().set_formula(formula)
++        runner = getattr(self, "collect_runner", None)
++        if runner is not None:
++            runner.invalidate_templates()
++
++    def del_formula(self):
++        super().del_formula()
++        runner = getattr(self, "collect_runner", None)
++        if runner is not None:
++            runner.invalidate_templates()
++
++    def del_all_itemspaces(self):
++        runner = getattr(self, "collect_runner", None)
++        if runner is not None:
++            runner.clear()
++        super().del_all_itemspaces()
++
+     def set_collect_spec(self, collect_over):
+         from modelx.core.collect import CollectRunner, resolve_collect_over
+         self.collect_over_spec = resolve_collect_over(self, collect_over)
+--- a/modelx/tests/core/space/test_collect.py
++++ b/modelx/tests/core/space/test_collect.py
+@@ -221,3 +221,211 @@
+             invalid.collect()
+     finally:
+         model.close()
++
++
++def test_collect_policy_formula_edits_invalidate_downstream():
++    model = mx.new_model('CollectFormulaEdit')
++    try:
++        space = _make_space(model)
++        outer = model.new_space('Outer', refs={'projection': space})
++        outer.new_cells('total', 'lambda: projection.collect(5).sum.pv')
++        assert outer.total() == 45
++        space.pv.formula = 'lambda: 2 * (factor * policy_id - scenario)'
++        assert not space._impl.collect_runner.data
++        assert len(outer.total) == 0
++        assert outer.total() == 90
++        space.collect_outputs.formula = 'lambda: {"sum": {"pv": 3 * pv()}}'
++        assert outer.total() == 270
++    finally:
++        model.close()
++
++
++def test_collect_signature_defaults_refresh_after_formula_edit():
++    model = mx.new_model('CollectSignatureEdit')
++    try:
++        space = _make_space(model)
++        space.formula = 'lambda scenario=5, policy_id=1: None'
++        assert space.collect().sum.pv == 45
++        space.formula = 'lambda scenario=10, policy_id=1: None'
++        assert space.collect().sum.pv == 30
++        assert space.collect() is space.collect(scenario=10)
++    finally:
++        model.close()
++
++
++def test_collect_derived_formula_edits_invalidate_collected_template():
++    model = mx.new_model('CollectBaseEdit')
++    try:
++        base = model.new_space('Base')
++        base.new_cells('v', 'lambda: policy_id * 10')
++        space = model.new_space(
++            'Projection', bases=base, formula='lambda policy_id: None',
++            collect_over={'policy_id': (1, 2)},
++            collect_outputs='lambda: {"sum": {"v": v()}}')
++        assert space.collect().sum.v == 30
++        base.v.formula = 'lambda: policy_id * 20'
++        assert space.collect().sum.v == 60
++    finally:
++        model.close()
++
++
++def test_nested_collect_keeps_earlier_policy_external_dependencies():
++    model = mx.new_model('CollectNested')
++    try:
++        inputs = model.new_space('Inputs', refs={'first': 10, 'second': 20})
++        inputs.new_cells('value', 'lambda policy_id: first if policy_id == 1 else second')
++        actual = model.new_space(
++            'Actual', formula='lambda policy_id: None', refs={'Inputs': inputs},
++            collect_over={'policy_id': (1, 2)},
++            collect_outputs='lambda: {"individual": {"state": Inputs.value(policy_id)}}')
++        valuation = model.new_space(
++            'Valuation', formula='lambda t, policy_id, shock=-1: {"refs": {"state": Actual.collect().individual[policy_id].state}}',
++            refs={'Actual': actual}, collect_over={'policy_id': (1, 2)},
++            collect_outputs='lambda: {"sum": {"pv": state + t + shock}}')
++        outer = model.new_space('Outer', refs={'Valuation': valuation})
++        outer.new_cells('pv', 'lambda: Valuation.collect(12).sum.pv')
++        assert outer.pv() == 52
++        assert not actual.itemspaces and not valuation.itemspaces
++        inputs.first = 40
++        assert not actual._impl.collect_runner.data
++        assert not valuation._impl.collect_runner.data
++        assert len(outer.pv) == 0
++        assert outer.pv() == 82
++    finally:
++        model.close()
++
++
++def test_collect_cache_canonicalizes_defaults_and_keywords():
++    model = mx.new_model('CollectCanonical')
++    try:
++        space = model.new_space(
++            'Valuation', formula='lambda t, policy_id, shock=-1: None',
++            collect_over={'policy_id': (1, 2)},
++            collect_outputs='lambda: {"sum": {"pv": t + policy_id + shock}}')
++        result = space.collect(12)
++        assert result.sum.pv == 25
++        assert space.collect(12, -1) is result
++        assert space.collect(t=12, shock=-1) is result
++        assert space.collect(12, shock=-1) is result
++        assert space.collect(24) is not result
++        with pytest.raises(TypeError):
++            space.collect()
++        with pytest.raises(TypeError):
++            space.collect(12, 1, -1)
++        with pytest.raises(TypeError):
++            space.collect(12, policy_id=1)
++    finally:
++        model.close()
++
++
++def test_collect_positional_cache_hit_avoids_binding_and_frame_creation(monkeypatch):
++    from inspect import Signature
++    from modelx.core.collect import CollectRunner
++    model = mx.new_model('CollectFastHit')
++    try:
++        space = _make_space(model)
++        result = space.collect(5)
++        def forbidden(*args, **kwargs):
++            raise AssertionError('cached all-positional call should not bind or calculate')
++        with monkeypatch.context() as patch:
++            patch.setattr(Signature, 'bind', forbidden)
++            patch.setattr(CollectRunner, '_new_frame', forbidden)
++            assert space.collect(5) is result
++    finally:
++        model.close()
++
++
++def test_collect_unhashable_arguments_are_identity_keyed():
++    model = mx.new_model('CollectUnhashable')
++    try:
++        space = model.new_space(
++            'Projection', formula='lambda inputs, policy_id: None',
++            collect_over={'policy_id': (1, 2)},
++            collect_outputs='lambda: {"sum": {"value": inputs[policy_id]}}')
++        first, second = {1: 10, 2: 20}, {1: 10, 2: 20}
++        result = space.collect(first)
++        assert result.sum.value == 30
++        assert space.collect(inputs=first) is result
++        assert space.collect(second) is not result
++    finally:
++        model.close()
++
++
++def test_collect_releases_each_frame_before_next(monkeypatch):
++    from modelx.core.collect import CollectRunner
++    model = mx.new_model('CollectRelease')
++    seen = []
++    original = CollectRunner._new_frame
++    def monitored(self, key):
++        if seen:
++            assert not seen[-1]._is_valid()
++        assert not self.space.named_itemspaces
++        root = original(self, key)
++        seen.append(root.interface)
++        return root
++    try:
++        space = _make_space(model)
++        monkeypatch.setattr(CollectRunner, '_new_frame', monitored)
++        assert space.collect(5).sum.pv == 45
++        assert len(seen) == 3
++        assert all(not item._is_valid() for item in seen)
++        assert not space._impl.dynamic_cache
++        assert not space._impl._dynamic_subs
++    finally:
++        model.close()
++
++
++def test_collect_exception_releases_frame_and_does_not_cache_partial_result():
++    model = mx.new_model('CollectErrorCleanup')
++    try:
++        space = model.new_space(
++            'Projection', formula='lambda policy_id: None',
++            collect_over={'policy_id': (1, 2, 3)},
++            collect_outputs='lambda: {"sum": {"v": 1 / (policy_id - 2)}}')
++        with pytest.raises(FormulaError):
++            space.collect()
++        assert not space._impl.collect_runner.data
++        assert not space._impl.named_itemspaces
++        assert not space._impl.dynamic_cache
++        assert not space._impl._dynamic_subs
++        space.collect_outputs.formula = 'lambda: {"sum": {"v": policy_id}}'
++        assert space.collect().sum.v == 6
++    finally:
++        model.close()
++
++
++def test_collect_clear_all_clears_result_and_downstream_cache():
++    model = mx.new_model('CollectExplicitClear')
++    try:
++        space = _make_space(model)
++        outer = model.new_space('Outer', refs={'projection': space})
++        outer.new_cells('total', 'lambda: projection.collect(5).sum.pv')
++        assert outer.total() == 45
++        previous = space.collect(5)
++        space.clear_all()
++        assert not space._impl.collect_runner.data
++        assert len(outer.total) == 0
++        assert space.collect(5) is not previous
++        assert outer.total() == 45
++    finally:
++        model.close()
++
++
++def test_collect_is_visible_in_normal_dependency_node_inspection():
++    model = mx.new_model('CollectNodeInspection')
++    try:
++        space = _make_space(model)
++        outer = model.new_space('Outer', refs={'projection': space})
++        outer.new_cells('total', 'lambda: projection.collect(5).sum.pv')
++        assert outer.total() == 45
++        node = outer.total.preds()[0]
++        assert 'Projection.collect(scenario=5)' in repr(node)
++        assert node.args == (5,)
++        assert node.value is space.collect(5)
++        assert node.obj(5) is node.value
++        assert outer.total.node() in node.succs
++        assert any(ref.value == 10 for ref in node.precedents)
++        assert 'Projection.collect' in repr(outer.total.precedents())
++        assert node._baseattrs['type'] == 'ItemNode'
++    finally:
++        model.close()

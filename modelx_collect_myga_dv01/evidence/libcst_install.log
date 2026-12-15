@@ -1,0 +1,4 @@
+WARNING: The directory '/home/oai/.cache/pip' or its parent directory is not owned or is not writable by the current user. The cache has been disabled. Check the permissions and owner of that directory. If executing pip with sudo, you should use sudo's -H flag.
+Processing /mnt/data/libcst-1.9.0-cp313-cp313-manylinux_2_28_x86_64.whl
+Installing collected packages: libcst
+Successfully installed libcst-1.9.0
